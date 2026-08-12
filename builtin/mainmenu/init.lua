@@ -50,7 +50,6 @@ local tabs = {
 --------------------------------------------------------------------------------
 -- 👑 هوك ذكي لتغيير اسم اللعبة إلى "My Voxel Game" وتطبيق الثيم الموحد
 --------------------------------------------------------------------------------
--- 1. استبدال اسم المشروع الأساسي باسم شعارك الجديد
 local original_get_version = core.get_version
 core.get_version = function()
 	local version = original_get_version()
@@ -58,29 +57,18 @@ core.get_version = function()
 	return version
 end
 
--- 2. تطبيق هوك التصميم والألوان المسطحة المبسطة
 local original_show_formspec = core.show_formspec
 core.show_formspec = function(name, formspec)
 	if formspec then
 		formspec = 
-			-- الأزرار: تصميم مسطح بدون حواف بارزة
 			"style_type[button;bgcolor=#8c7453;bgcolor_hovered=#a68d6b;textcolor=#e1e7ed;border=false]" ..
-			
-			-- أزرار التنقل العلوية (التبويبات والأقسام)
 			"style_type[tabheader;bgcolor=#1e262c;textcolor=#a68d6b;selected_bgcolor=#8c7453;selected_textcolor=#e1e7ed]" ..
-			
-			-- قائمة العوالم والمودات (الجداول والقوائم المنسدلة: خلفية داكنة وتحديد نحاسي ناعم)
 			"style_type[textlist;bgcolor=#141a1f;textcolor=#e1e7ed;selected_bgcolor=#8c7453;selected_textcolor=#e1e7ed;border=false]" ..
 			"style_type[table;bgcolor=#141a1f;textcolor=#e1e7ed;selected_bgcolor=#8c7453;selected_textcolor=#e1e7ed;border=false]" ..
 			"style_type[dropdown;bgcolor=#141a1f;textcolor=#e1e7ed;border=false]" ..
-			
-			-- حقول الكتابة (تسمية العالم الجديد أو البحث عن مود)
 			"style_type[field;bgcolor=#141a1f;textcolor=#e1e7ed;border=false]" ..
 			"style_type[textarea;bgcolor=#141a1f;textcolor=#e1e7ed;border=false]" ..
-			
-			-- مربعات الصح والاختيارات (Checkboxes في الإعدادات وإنشاء العالم)
 			"style_type[checkbox;idcolor=#8c7453]" .. 
-			
 			formspec
 	end
 	return original_show_formspec(name, formspec)
@@ -104,7 +92,6 @@ local function main_event_handler(tabview, event)
 end
 
 local function init_globals()
-	-- Permanent warning if on an unoptimized debug build
 	if core.is_debug_build() then
 		local set_topleft_text = core.set_topleft_text
 		core.set_topleft_text = function(s)
@@ -114,23 +101,17 @@ local function init_globals()
 		end
 	end
 
-	-- Init gamedata
 	gamedata.worldindex = 0
 
 	menudata.worldlist = filterlist.create(
 		core.get_worlds,
 		compare_worlds,
-		-- Unique id comparison function
 		function(element, uid)
 			return element.name == uid
 		end,
-		-- Filter function
 		function(element, gameid)
-			-- Keep in sync with the logic in pkgmgr.find_by_gameid
 			local el_gameid = pkgmgr.normalize_game_id(element.gameid)
-			if el_gameid == gameid then
-				return true
-			end
+			if el_gameid == gameid then return true end
 			local game = pkgmgr.find_by_gameid(el_gameid)
 			if (not game or game.id ~= el_gameid)
 					and pkgmgr.find_by_gameid(gameid).aliases[el_gameid] then
@@ -144,9 +125,8 @@ local function init_globals()
 	menudata.worldlist:set_sortmode("alphabetic")
 
 	mm_game_theme.init()
-	mm_game_theme.set_engine() -- This is just a fallback.
+	mm_game_theme.set_engine() 
 
-	-- Create main tabview
 	local tv_main = tabview_create("maintab", {x = MAIN_TAB_W, y = MAIN_TAB_H}, {x = 0, y = 0})
 
 	tv_main:set_autosave_tab(true)
@@ -158,7 +138,8 @@ local function init_globals()
 	tv_main:set_fixed_size(false)
 
 	local last_tab = core.settings:get("maintab_LAST")
-	if last_tab and tv_main.current_tab ~= last_tab me
+	-- تم تصحيح الخطأ المطبعي هنا (then بدلاً من me)
+	if last_tab and tv_main.current_tab ~= last_tab then
 		tv_main:set_tab(last_tab)
 	end
 
@@ -179,12 +160,9 @@ local function init_globals()
 	tv_main:show()
 	ui.update()
 
-	-- synchronous, chain parents to only show one at a time
 	local parent = tv_main
 	parent = migrate_keybindings(parent)
 	check_reinstall_mtg(parent)
-
-	-- asynchronous, will only be shown if we're still on "maintab"
 	check_new_version()
 end
 
@@ -192,37 +170,39 @@ assert(os.execute == nil)
 init_globals()
 
 --------------------------------------------------------------------------------
--- 🚀 التغيير المضاف: بدء الاتصال التلقائي عبر الـ Hotspot أو الاستضافة
+-- 🚀 التحديث الصحيح: بدء الاتصال التلقائي عبر الـ Hotspot أو الاستضافة
 --------------------------------------------------------------------------------
 local function auto_connect_or_host()
 	local hotspot_ip = "192.168.43.1"
-	local hotspot_port = 30000
+	local hotspot_port = "30000"
 
-	-- 1. تجربة الاتصال التلقائي كلاعب منضم (Joiner)
-	gamedata.address = hotspot_ip
-	gamedata.port = tostring(hotspot_port)
-	gamedata.playername = core.settings:get("name") or "Player"
-
-	-- محاولة الدخول للسيرفر
-	local success = core.start_client()
-
-	-- 2. إذا لم يجد سيرفر يعمل على العنوان، يتحول فوراً للاستضافة (Host)
-	if not success then
+	-- إذا عادت اللعبة للقائمة بسبب فشل الاتصال (أي لا يوجد سيرفر شغال حالياً)
+	if gamedata.errormessage ~= nil and gamedata.errormessage ~= "" then
+		-- اللعبة الآن ستتحول لتصبح هي المضيف (Host)
+		gamedata.errormessage = "" -- مسح رسالة الخطأ
+		
 		local worlds = core.get_worlds()
 		if #worlds > 0 then
-			-- اختيار العالم الأول المتاح
-			gamedata.worldindex = 1
-			-- ضبط إعدادات الشبكة للاستضافة
-			core.settings:set("bind_address", "0.0.0.0")
-			core.settings:set("port", tostring(hotspot_port))
-			core.settings:set("server_announce", "false")
+			gamedata.address = "" -- تفريغ العنوان يعني الاستضافة محلياً
+			gamedata.worldindex = 1 -- فتح أول عالم في القائمة
 			
-			-- تشغيل العالم سيرفر محلياً
-			core.start_server()
+			core.settings:set("bind_address", "0.0.0.0")
+			core.settings:set("port", hotspot_port)
+			
+			-- تشغيل اللعبة كـ Host
+			core.start() 
 		end
+	else
+		-- المحاولة الأولى: الجهاز سيفترض أنه لاعب منضم (Joiner)
+		gamedata.address = hotspot_ip
+		gamedata.port = hotspot_port
+		gamedata.playername = core.settings:get("name") or "Player"
+		
+		-- محاولة الاتصال بالشبكة (إذا فشل، سيعود للقائمة تلقائياً وينفذ كود المضيف أعلاه)
+		core.start()
 	end
 end
 
--- تنفيذ العملية تلقائياً بعد 0.5 ثانية من فتح القائمة
+-- تشغيل الكود بمجرد فتح اللعبة
 core.after(0.5, auto_connect_or_host)
 
