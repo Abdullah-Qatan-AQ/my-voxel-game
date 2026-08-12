@@ -2,7 +2,7 @@
 -- Copyright (C) 2014 sapier
 -- SPDX-License-Identifier: LGPL-2.1-or-later
 
--- 🛠️ تم تعديل الأبعاد هنا يدوياً لتكبير الواجهة لملء الشاشة
+-- 🛠️ تم تعديل الأبعاد هنا يدوياً لتكبير الواجهة لملء الشاشة للهواتف
 MAIN_TAB_W = 20.0
 MAIN_TAB_H = 9.5
 TABHEADER_H = 0.85
@@ -48,7 +48,7 @@ local tabs = {
 }
 
 --------------------------------------------------------------------------------
--- 👑 هوك ذكي لتغيير اسم اللعبة إلى "My Voxel Game" وتطبيق الثيم الموحد
+-- 👑 هوك ذكي لتغيير اسم اللعبة وتطبيق الثيم الموحد للأزرار
 --------------------------------------------------------------------------------
 local original_get_version = core.get_version
 core.get_version = function()
@@ -73,6 +73,55 @@ core.show_formspec = function(name, formspec)
 	end
 	return original_show_formspec(name, formspec)
 end
+--------------------------------------------------------------------------------
+
+--------------------------------------------------------------------------------
+-- 🚀 تبويبة جديدة مخصصة لأزرار الاتصال (Host / Join) بأحجام متوافقة مع شاشات اللمس
+--------------------------------------------------------------------------------
+local tab_hotspot = {
+	name = "hotspot_play",
+	caption = "Play (اللعب)",
+	cbf_formspec = function(tabview, name, tabdata)
+		-- أزرار بحجم كبير جداً ومتمركزة في المنتصف
+		local formspec = 
+			"button[5,2;10,2.5;btn_host;استضافة اللعبة (Host)]" ..
+			"button[5,5;10,2.5;btn_join;الانضمام للعبة (Join)]"
+		
+		-- طباعة أي رسالة خطأ (إن وجدت) أسفل الأزرار باللون الأحمر
+		if gamedata.errormessage ~= nil and gamedata.errormessage ~= "" then
+			formspec = formspec .. "label[5,8;" .. core.colorize("#ff4444", core.formspec_escape(gamedata.errormessage)) .. "]"
+		end
+		
+		return formspec
+	end,
+	cbf_button_handler = function(tabview, fields, tabname, tabdata)
+		-- تفاعل زر الاستضافة
+		if fields.btn_host then
+			gamedata.errormessage = nil
+			local worlds = core.get_worlds()
+			if #worlds > 0 then
+				gamedata.worldindex = 1 
+				core.settings:set("bind_address", "0.0.0.0")
+				core.settings:set("port", "30000")
+				core.start()
+			else
+				gamedata.errormessage = "يرجى إنشاء عالم (World) أولاً من قسم Local Game!"
+				tabview:show() -- تحديث الواجهة لإظهار الرسالة
+			end
+			return true
+		end
+		-- تفاعل زر الانضمام
+		if fields.btn_join then
+			gamedata.errormessage = nil
+			gamedata.address = "192.168.43.1"
+			gamedata.port = "30000"
+			gamedata.playername = core.settings:get("name") or "Player"
+			core.start()
+			return true
+		end
+		return false
+	end
+}
 --------------------------------------------------------------------------------
 
 local function main_event_handler(tabview, event)
@@ -130,6 +179,9 @@ local function init_globals()
 	local tv_main = tabview_create("maintab", {x = MAIN_TAB_W, y = MAIN_TAB_H}, {x = 0, y = 0})
 
 	tv_main:set_autosave_tab(true)
+	
+	-- 🌟 إضافة التبويبة الجديدة وجعلها في المقدمة
+	tv_main:add(tab_hotspot)
 	tv_main:add(tabs.local_game)
 	tv_main:add(tabs.content)
 	tv_main:add(tabs.about)
@@ -137,11 +189,8 @@ local function init_globals()
 	tv_main:set_global_event_handler(main_event_handler)
 	tv_main:set_fixed_size(false)
 
-	local last_tab = core.settings:get("maintab_LAST")
-	-- تم تصحيح الخطأ المطبعي هنا (then بدلاً من me)
-	if last_tab and tv_main.current_tab ~= last_tab then
-		tv_main:set_tab(last_tab)
-	end
+	-- 🌟 إجبار الواجهة على فتح تبويبة الأزرار كواجهة افتراضية دائماً
+	tv_main:set_tab("hotspot_play")
 
 	tv_main:set_end_button({
 		icon = defaulttexturedir .. "settings_btn.png",
@@ -168,41 +217,3 @@ end
 
 assert(os.execute == nil)
 init_globals()
-
---------------------------------------------------------------------------------
--- 🚀 التحديث الصحيح: بدء الاتصال التلقائي عبر الـ Hotspot أو الاستضافة
---------------------------------------------------------------------------------
-local function auto_connect_or_host()
-	local hotspot_ip = "192.168.43.1"
-	local hotspot_port = "30000"
-
-	-- إذا عادت اللعبة للقائمة بسبب فشل الاتصال (أي لا يوجد سيرفر شغال حالياً)
-	if gamedata.errormessage ~= nil and gamedata.errormessage ~= "" then
-		-- اللعبة الآن ستتحول لتصبح هي المضيف (Host)
-		gamedata.errormessage = "" -- مسح رسالة الخطأ
-		
-		local worlds = core.get_worlds()
-		if #worlds > 0 then
-			gamedata.address = "" -- تفريغ العنوان يعني الاستضافة محلياً
-			gamedata.worldindex = 1 -- فتح أول عالم في القائمة
-			
-			core.settings:set("bind_address", "0.0.0.0")
-			core.settings:set("port", hotspot_port)
-			
-			-- تشغيل اللعبة كـ Host
-			core.start() 
-		end
-	else
-		-- المحاولة الأولى: الجهاز سيفترض أنه لاعب منضم (Joiner)
-		gamedata.address = hotspot_ip
-		gamedata.port = hotspot_port
-		gamedata.playername = core.settings:get("name") or "Player"
-		
-		-- محاولة الاتصال بالشبكة (إذا فشل، سيعود للقائمة تلقائياً وينفذ كود المضيف أعلاه)
-		core.start()
-	end
-end
-
--- تشغيل الكود بمجرد فتح اللعبة
-core.after(0.5, auto_connect_or_host)
-
