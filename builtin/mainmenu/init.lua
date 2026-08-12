@@ -76,18 +76,16 @@ end
 --------------------------------------------------------------------------------
 
 --------------------------------------------------------------------------------
--- 🚀 تبويبة جديدة مخصصة لأزرار الاتصال (Host / Join) بأحجام متوافقة مع شاشات اللمس
+-- 🚀 تبويبة أزرار الاتصال (Host / Join) المصلحة
 --------------------------------------------------------------------------------
 local tab_hotspot = {
 	name = "hotspot_play",
-	caption = "Play (اللعب)",
+	caption = "Play Game",
 	cbf_formspec = function(tabview, name, tabdata)
-		-- أزرار بحجم كبير جداً ومتمركزة في المنتصف
 		local formspec = 
-			"button[5,2;10,2.5;btn_host;استضافة اللعبة (Host)]" ..
-			"button[5,5;10,2.5;btn_join;الانضمام للعبة (Join)]"
+			"button[5,2;10,2.5;btn_host;Host Game (Server)]" ..
+			"button[5,5;10,2.5;btn_join;Join Game (Client)]"
 		
-		-- طباعة أي رسالة خطأ (إن وجدت) أسفل الأزرار باللون الأحمر
 		if gamedata.errormessage ~= nil and gamedata.errormessage ~= "" then
 			formspec = formspec .. "label[5,8;" .. core.colorize("#ff4444", core.formspec_escape(gamedata.errormessage)) .. "]"
 		end
@@ -95,27 +93,36 @@ local tab_hotspot = {
 		return formspec
 	end,
 	cbf_button_handler = function(tabview, fields, tabname, tabdata)
-		-- تفاعل زر الاستضافة
+		-- زر الاستضافة (Host)
 		if fields.btn_host then
 			gamedata.errormessage = nil
 			local worlds = core.get_worlds()
 			if #worlds > 0 then
-				gamedata.worldindex = 1 
+				gamedata.worldindex = 1
+				gamedata.address = ""
+				gamedata.port = "30000"
+				gamedata.playername = core.settings:get("name") or "Player"
+				gamedata.singleplayer = false
+				
 				core.settings:set("bind_address", "0.0.0.0")
 				core.settings:set("port", "30000")
 				core.start()
 			else
-				gamedata.errormessage = "يرجى إنشاء عالم (World) أولاً من قسم Local Game!"
-				tabview:show() -- تحديث الواجهة لإظهار الرسالة
+				gamedata.errormessage = "Please create a world first in 'Local Game' tab!"
+				tabview:show()
 			end
 			return true
 		end
-		-- تفاعل زر الانضمام
+		
+		-- زر الانضمام (Join)
 		if fields.btn_join then
 			gamedata.errormessage = nil
+			gamedata.worldindex = 0
 			gamedata.address = "192.168.43.1"
 			gamedata.port = "30000"
 			gamedata.playername = core.settings:get("name") or "Player"
+			gamedata.singleplayer = false
+			
 			core.start()
 			return true
 		end
@@ -180,7 +187,6 @@ local function init_globals()
 
 	tv_main:set_autosave_tab(true)
 	
-	-- 🌟 إضافة التبويبة الجديدة وجعلها في المقدمة
 	tv_main:add(tab_hotspot)
 	tv_main:add(tabs.local_game)
 	tv_main:add(tabs.content)
@@ -189,7 +195,6 @@ local function init_globals()
 	tv_main:set_global_event_handler(main_event_handler)
 	tv_main:set_fixed_size(false)
 
-	-- 🌟 إجبار الواجهة على فتح تبويبة الأزرار كواجهة افتراضية دائماً
 	tv_main:set_tab("hotspot_play")
 
 	tv_main:set_end_button({
@@ -217,3 +222,4 @@ end
 
 assert(os.execute == nil)
 init_globals()
+
