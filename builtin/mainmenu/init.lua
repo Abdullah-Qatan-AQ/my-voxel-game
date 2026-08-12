@@ -158,7 +158,7 @@ local function init_globals()
 	tv_main:set_fixed_size(false)
 
 	local last_tab = core.settings:get("maintab_LAST")
-	if last_tab and tv_main.current_tab ~= last_tab then
+	if last_tab and tv_main.current_tab ~= last_tab me
 		tv_main:set_tab(last_tab)
 	end
 
@@ -190,4 +190,39 @@ end
 
 assert(os.execute == nil)
 init_globals()
+
+--------------------------------------------------------------------------------
+-- 🚀 التغيير المضاف: بدء الاتصال التلقائي عبر الـ Hotspot أو الاستضافة
+--------------------------------------------------------------------------------
+local function auto_connect_or_host()
+	local hotspot_ip = "192.168.43.1"
+	local hotspot_port = 30000
+
+	-- 1. تجربة الاتصال التلقائي كلاعب منضم (Joiner)
+	gamedata.address = hotspot_ip
+	gamedata.port = tostring(hotspot_port)
+	gamedata.playername = core.settings:get("name") or "Player"
+
+	-- محاولة الدخول للسيرفر
+	local success = core.start_client()
+
+	-- 2. إذا لم يجد سيرفر يعمل على العنوان، يتحول فوراً للاستضافة (Host)
+	if not success then
+		local worlds = core.get_worlds()
+		if #worlds > 0 then
+			-- اختيار العالم الأول المتاح
+			gamedata.worldindex = 1
+			-- ضبط إعدادات الشبكة للاستضافة
+			core.settings:set("bind_address", "0.0.0.0")
+			core.settings:set("port", tostring(hotspot_port))
+			core.settings:set("server_announce", "false")
+			
+			-- تشغيل العالم سيرفر محلياً
+			core.start_server()
+		end
+	end
+end
+
+-- تنفيذ العملية تلقائياً بعد 0.5 ثانية من فتح القائمة
+core.after(0.5, auto_connect_or_host)
 
